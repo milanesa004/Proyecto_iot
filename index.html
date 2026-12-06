@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Informe del proyecto de estación meteorológica IoT con ESP32, sensor BME280, dashboard web y alertas por Telegram.">
+  <meta name="theme-color" content="#0b1424">
+  <title>Estación Meteorológica IoT | Proyecto</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1424;
+      --panel: #111e31;
+      --panel-light: #17263b;
+      --text: #edf4ff;
+      --muted: #a4b4ca;
+      --line: rgba(179, 203, 233, .15);
+      --cyan: #62d6e8;
+      --blue: #79a8ff;
+      --green: #64d9a1;
+      --red: #ff6b78;
+      --gold: #ffd27b;
+      --radius: 20px;
+      --shadow: 0 18px 55px rgba(0, 0, 0, .24);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 85px; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 12% 0%, rgba(52, 113, 164, .2), transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    a { color: var(--cyan); text-underline-offset: 4px; }
+    a:hover { color: #b6f4fb; }
+    .container { width: min(1120px, calc(100% - 36px)); margin-inline: auto; }
+    .topbar {
+      position: sticky; top: 0; z-index: 10; backdrop-filter: blur(16px);
+      background: rgba(11, 20, 36, .86); border-bottom: 1px solid var(--line);
+    }
+    .nav { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 750; text-decoration: none; white-space: nowrap; }
+    .brand-mark { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 11px; color: #06121e; background: linear-gradient(135deg, var(--cyan), var(--blue)); }
+    .nav-links { display: flex; gap: 20px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+    .nav-links a { color: var(--muted); font-size: .88rem; text-decoration: none; }
+    .nav-links a:hover { color: var(--text); }
+    .hero { padding: 78px 0 52px; }
+    .eyebrow { color: var(--cyan); text-transform: uppercase; letter-spacing: .16em; font-size: .76rem; font-weight: 800; }
+    h1 { max-width: 860px; margin: 13px 0 18px; font-size: clamp(2.4rem, 6vw, 4.7rem); line-height: 1.08; letter-spacing: -.045em; }
+    .hero p { max-width: 780px; color: var(--muted); font-size: 1.12rem; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 25px; }
+    .button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); text-decoration: none; font-weight: 700; }
+    .button.primary { border-color: transparent; background: linear-gradient(110deg, #5bcbdc, #79a8ff); color: #081522; }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+    .pill { border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; color: var(--muted); font-size: .84rem; background: rgba(255,255,255,.025); }
+    section { padding: 36px 0; }
+    .section-heading { margin-bottom: 22px; }
+    .section-heading h2 { margin: 0 0 5px; font-size: clamp(1.6rem, 3vw, 2.25rem); letter-spacing: -.025em; }
+    .section-heading p { max-width: 760px; margin: 0; color: var(--muted); }
+    .grid { display: grid; gap: 16px; }
+    .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .card { padding: 22px; background: linear-gradient(145deg, rgba(23,38,59,.96), rgba(17,30,49,.96)); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .card h3 { margin: 0 0 8px; font-size: 1.05rem; }
+    .card p { margin: 0; color: var(--muted); }
+    .metric { font-size: 1.8rem; font-weight: 800; letter-spacing: -.04em; }
+    .metric-label { color: var(--muted); font-size: .9rem; }
+    .icon { width: 38px; height: 38px; display: grid; place-items: center; margin-bottom: 13px; border-radius: 12px; color: var(--cyan); background: rgba(98,214,232,.1); font-size: 1.2rem; }
+    .callout { padding: 17px 20px; border-left: 3px solid var(--cyan); border-radius: 0 13px 13px 0; background: rgba(98,214,232,.07); color: var(--muted); }
+    .callout strong { color: var(--text); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 15px; }
+    table { width: 100%; border-collapse: collapse; min-width: 590px; background: rgba(17,30,49,.72); }
+    th, td { padding: 12px 15px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+    th { color: #dceaff; background: rgba(255,255,255,.035); font-size: .85rem; }
+    td { color: var(--muted); }
+    tr:last-child td { border-bottom: 0; }
+    td strong { color: var(--text); }
+    .architecture { display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; margin: 20px 0; }
+    .layer { position: relative; min-height: 128px; padding: 15px 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); }
+    .layer:not(:last-child)::after { content: "→"; position: absolute; right: -14px; top: 42%; z-index: 1; width: 20px; color: var(--cyan); font-weight: 900; text-align: center; }
+    .layer b { display: block; color: var(--cyan); margin-bottom: 6px; }
+    .layer span { display: block; color: var(--muted); font-size: .86rem; line-height: 1.45; }
+    .code { overflow-x: auto; padding: 18px; border-radius: 14px; background: #07101d; border: 1px solid var(--line); color: #c5e8f4; font: .9rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .checks { list-style: none; padding: 0; margin: 0; }
+    .checks li { display: flex; gap: 10px; padding: 9px 0; color: var(--muted); border-bottom: 1px solid var(--line); }
+    .checks li:last-child { border: 0; }
+    .checks li::before { content: "✓"; color: var(--green); font-weight: 900; }
+    .status { display: inline-flex; padding: 3px 9px; border-radius: 99px; font-size: .78rem; font-weight: 750; }
+    .done { color: #9af0c2; background: rgba(100,217,161,.12); }
+    .pending { color: var(--gold); background: rgba(255,210,123,.12); }
+    .footer { margin-top: 38px; padding: 28px 0 45px; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+    .footer-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+    @media (max-width: 850px) {
+      .grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .architecture { grid-template-columns: 1fr; }
+      .layer { min-height: auto; }
+      .layer:not(:last-child)::after { content: "↓"; right: 12px; top: auto; bottom: -19px; }
+    }
+    @media (max-width: 650px) {
+      .nav { align-items: flex-start; flex-direction: column; padding: 11px 0; gap: 8px; }
+      .nav-links { width: 100%; gap: 16px; }
+      .hero { padding: 52px 0 30px; }
+      .grid.two, .grid.three, .grid.four { grid-template-columns: 1fr; }
+      section { padding: 28px 0; }
+    }
+    @media print {
+      :root { color-scheme: light; --bg: #fff; --panel: #fff; --panel-light: #fff; --text: #152235; --muted: #45566d; --line: #d5deea; }
+      body { background: white; color: var(--text); }
+      .topbar, .hero-actions { display: none; }
+      .hero { padding: 15px 0; }
+      .card, table, .layer { background: white; box-shadow: none; break-inside: avoid; }
+      a { color: #176f86; }
+      section { padding: 16px 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="container nav" aria-label="Navegación principal">
+      <a class="brand" href="#inicio"><span class="brand-mark">⌁</span> IoT · Robótica</a>
+      <div class="nav-links">
+        <a href="#resumen">Resumen</a><a href="#arquitectura">Arquitectura</a><a href="#hardware">Hardware</a>
+        <a href="#implementacion">Implementación</a><a href="#pruebas">Pruebas</a><a href="#conclusiones">Conclusiones</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero container" id="inicio">
+      <div class="eyebrow">Universidad Privada del Valle · Facultad de Informática y Electrónica</div>
+      <h1>Estación Meteorológica IoT</h1>
+      <p>Monitoreo ambiental con ESP32 y BME280, dashboard web en tiempo real y alertas locales y remotas por Telegram.</p>
+      <div class="hero-actions">
+        <a class="button primary" href="#resumen">Leer el informe <span aria-hidden="true">↓</span></a>
+        <button class="button" onclick="window.print()" type="button">Imprimir / Guardar PDF</button>
+      </div>
+      <div class="hero-meta">
+        <span class="pill">IOT - ROBÓTICA</span><span class="pill">Paralelo “A”</span>
+        <span class="pill">La Paz · Gestión II – 2026</span>
+      </div>
+      <div class="hero-meta">
+        <span class="pill">Jorge Robledo Rojas</span><span class="pill">Luis Angel Chuquimia</span><span class="pill">Docente: Celia Poma Moya</span>
+      </div>
+    </section>
+
+    <section class="container" id="resumen">
+      <div class="section-heading"><h2>Resumen del proyecto</h2><p>Una solución IoT de bajo costo que mide, procesa y comunica variables ambientales.</p></div>
+      <div class="card">
+        <p>El sistema utiliza un microcontrolador ESP32 para leer temperatura, humedad relativa y presión atmosférica mediante un sensor BME280. A partir de la presión estima la altitud y envía las mediciones por HTTP a un servidor Python con FastAPI, que opera en el puerto 8000. El servidor publica un dashboard web con métricas e historial reciente y coordina las notificaciones de Telegram.</p>
+        <p style="margin-top:12px">Cuando la temperatura supera 27 °C o la humedad supera 85 %, el dispositivo enciende el LED y activa el buzzer. La alerta local funciona independientemente de la red, mientras que el dashboard resalta el estado y el bot puede notificar el evento.</p>
+      </div>
+      <div class="grid four" style="margin-top:16px">
+        <div class="card"><div class="metric">2 s</div><div class="metric-label">Intervalo de lectura y envío</div></div>
+        <div class="card"><div class="metric">150</div><div class="metric-label">Lecturas recientes en memoria</div></div>
+        <div class="card"><div class="metric">15 s</div><div class="metric-label">Tiempo para declarar desconexión</div></div>
+        <div class="card"><div class="metric">8000</div><div class="metric-label">Puerto del servidor FastAPI</div></div>
+      </div>
+    </section>
+
+    <section class="container" id="objetivos">
+      <div class="section-heading"><h2>Objetivos</h2></div>
+      <div class="grid two">
+        <article class="card"><h3>Objetivo general</h3><p>Diseñar e implementar una estación meteorológica IoT con ESP32 que mida variables ambientales, las muestre en un dashboard web en tiempo real y notifique anomalías mediante señales locales y un bot de Telegram.</p></article>
+        <article class="card"><h3>Objetivos específicos</h3><ul class="checks">
+          <li>Medir temperatura, humedad y presión con un BME280 por I2C, y estimar la altitud.</li>
+          <li>Detectar anomalías en el dispositivo y señalarlas con LED y buzzer sin bloquear el programa.</li>
+          <li>Transmitir lecturas cada 2 segundos y visualizarlas en el dashboard.</li>
+          <li>Notificar alertas, normalización y pérdida de comunicación por Telegram.</li>
+          <li>Mantener la alerta local ante fallos de red o del servidor.</li>
+        </ul></article>
+      </div>
+    </section>
+
+    <section class="container" id="arquitectura">
+      <div class="section-heading"><h2>Diseño y arquitectura</h2><p>El flujo de datos recorre cinco capas, desde la medición en el borde hasta la notificación.</p></div>
+      <div class="architecture" aria-label="Capas de la arquitectura del sistema">
+        <div class="layer"><b>01 · Borde</b><span>ESP32, BME280, LED y buzzer. Mide, detecta y actúa.</span></div>
+        <div class="layer"><b>02 · Transporte</b><span>HTTP POST sobre Wi-Fi en la red local.</span></div>
+        <div class="layer"><b>03 · Servidor</b><span>FastAPI recibe datos, conserva historial y coordina avisos.</span></div>
+        <div class="layer"><b>04 · Presentación</b><span>Dashboard HTML, CSS y JavaScript con gráficas canvas.</span></div>
+        <div class="layer"><b>05 · Notificación</b><span>Bot de Telegram para alertas y comando /estado.</span></div>
+      </div>
+      <div class="grid two">
+        <article class="card"><h3>Flujo de funcionamiento</h3><ol style="color:var(--muted);padding-left:20px;margin-bottom:0">
+          <li>El ESP32 lee el sensor cada 2 segundos y estima la altitud.</li><li>Evalúa temperatura y humedad, y controla LED y buzzer.</li>
+          <li>Envía una lectura JSON a <code>/api/datos</code>.</li><li>FastAPI actualiza el historial y detecta transiciones de alerta.</li>
+          <li>El dashboard consulta <code>/api/estado</code> cada segundo.</li><li>Telegram notifica transiciones y responde a los comandos del bot.</li>
+        </ol></article>
+        <article class="card"><h3>Formato de los datos</h3><p>El dispositivo comunica valores y decisión de alerta en un objeto JSON:</p>
+          <pre class="code">{
+  "temperatura": 28.30,
+  "humedad": 50.00,
+  "presion": 650.20,
+  "altitud": 3600.0,
+  "alerta": true,
+  "motivo": "temp_alta"
+}</pre>
+          <p>El campo <code>motivo</code> identifica <code>temp_alta</code> o <code>hum_alta</code>; el criterio se decide en el ESP32.</p>
+        </article>
+      </div>
+      <div class="table-wrap" style="margin-top:16px">
+        <table><thead><tr><th>Método y ruta</th><th>Función</th></tr></thead><tbody>
+          <tr><td><strong>POST /api/datos</strong></td><td>Recibe una lectura del ESP32.</td></tr>
+          <tr><td><strong>GET /api/estado</strong></td><td>Entrega última lectura, alerta, conexión e historial reciente.</td></tr>
+          <tr><td><strong>GET /</strong></td><td>Sirve la página del dashboard.</td></tr>
+          <tr><td><strong>GET /api/test-telegram</strong></td><td>Envía un mensaje de prueba por el bot.</td></tr>
+        </tbody></table>
+      </div>
+    </section>
+
+    <section class="container" id="hardware">
+      <div class="section-heading"><h2>Materiales y conexiones</h2><p>Componentes requeridos para el montaje y la ejecución del sistema.</p></div>
+      <div class="grid two">
+        <div class="table-wrap"><table><thead><tr><th>Elemento</th><th>Cantidad</th><th>Función</th></tr></thead><tbody>
+          <tr><td><strong>ESP32 DOIT DevKit V1</strong></td><td>1</td><td>Lectura, lógica de alerta y envío Wi-Fi.</td></tr>
+          <tr><td><strong>Módulo BME280 I2C</strong></td><td>1</td><td>Temperatura, humedad y presión.</td></tr>
+          <tr><td><strong>LED y resistencia 220 Ω</strong></td><td>1 de cada uno</td><td>Indicador visual de alerta.</td></tr>
+          <tr><td><strong>Buzzer activo</strong></td><td>1</td><td>Señal sonora local.</td></tr>
+          <tr><td><strong>Protoboard y cables</strong></td><td>1 juego</td><td>Montaje del circuito.</td></tr>
+          <tr><td><strong>PC, Python 3 y Wi-Fi 2,4 GHz</strong></td><td>1</td><td>Servidor y comunicación local.</td></tr>
+        </tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th>Componente</th><th>Terminal</th><th>Pin ESP32</th></tr></thead><tbody>
+          <tr><td><strong>BME280</strong></td><td>VCC / GND</td><td>3V3 / GND</td></tr>
+          <tr><td><strong>BME280</strong></td><td>SDA / SCL</td><td>GPIO 21 / GPIO 22</td></tr>
+          <tr><td><strong>LED</strong></td><td>Ánodo con resistencia / cátodo</td><td>GPIO 2 / GND</td></tr>
+          <tr><td><strong>Buzzer activo</strong></td><td>Positivo / negativo</td><td>GPIO 4 / GND</td></tr>
+        </tbody></table></div>
+      </div>
+      <div class="callout" style="margin-top:16px"><strong>Alimentación:</strong> el módulo BME280 se alimenta con 3,3 V. Su dirección I2C puede ser 0x76 o 0x77, según el módulo.</div>
+    </section>
+
+    <section class="container" id="implementacion">
+      <div class="section-heading"><h2>Implementación</h2><p>Firmware no bloqueante y servicios que permiten continuar con las funciones esenciales ante fallos.</p></div>
+      <div class="grid three">
+        <article class="card"><div class="icon">⌁</div><h3>Firmware ESP32</h3><p>Arduino/C++ temporiza tareas con <code>millis()</code>. Usa histéresis, registra lecturas CSV por puerto serie, reintenta el sensor y mantiene la lectura y las alertas locales aunque falle la red.</p></article>
+        <article class="card"><div class="icon">▤</div><h3>Servidor y dashboard</h3><p>FastAPI escucha en el puerto 8000. Conserva las últimas 150 lecturas en memoria, considera desconectada la estación tras 15 s sin datos y sirve una página sin dependencias externas.</p></article>
+        <article class="card"><div class="icon">✉</div><h3>Telegram</h3><p>El bot puede enviar alertas, avisos de normalización y desconexión. <code>/start</code> facilita obtener el identificador de chat y <code>/estado</code> devuelve la última lectura al chat configurado.</p></article>
+      </div>
+      <div class="section-heading" style="margin-top:26px"><h2>Detección de anomalías</h2></div>
+      <div class="table-wrap"><table><thead><tr><th>Código</th><th>Activación</th><th>Liberación (histéresis)</th><th>Respuesta</th></tr></thead><tbody>
+        <tr><td><strong>temp_alta</strong></td><td>Temperatura &gt; 27,0 °C</td><td>Temperatura &lt; 26,5 °C</td><td>LED y patrón de pitidos; aviso remoto.</td></tr>
+        <tr><td><strong>hum_alta</strong></td><td>Humedad &gt; 85 %</td><td>Humedad &lt; 83 %</td><td>LED y patrón de pitidos; aviso remoto.</td></tr>
+      </tbody></table></div>
+      <p style="color:var(--muted);margin-top:12px">Al iniciar una anomalía, el buzzer emite 3 pitidos cortos de 150 ms y, mientras persiste, uno cada 10 segundos. La presión no se usa como umbral porque depende de la altitud del lugar.</p>
+      <div class="callout"><strong>Estimación de altitud:</strong> se usa la fórmula barométrica <code>h = 44330 · [1 − (p / p₀)^0,1903]</code>, con presión de referencia <code>p₀ = 1013,25 hPa</code>. Es un dato informativo, no un umbral de alerta.</div>
+    </section>
+
+    <section class="container" id="tolerancia">
+      <div class="section-heading"><h2>Tolerancia a fallos</h2><p>La alerta local se mantiene operativa y las conexiones se recuperan sin detener el ciclo de medición.</p></div>
+      <div class="table-wrap"><table><thead><tr><th>Situación</th><th>Comportamiento</th></tr></thead><tbody>
+        <tr><td><strong>Caída de Wi-Fi</strong></td><td>El ESP32 mantiene lectura, LED y buzzer; reintenta la conexión cada 5 s.</td></tr>
+        <tr><td><strong>Servidor no responde</strong></td><td>Se aplaza el siguiente envío 6 s; las alertas locales siguen activas.</td></tr>
+        <tr><td><strong>ESP32 deja de enviar</strong></td><td>Tras 15 s el dashboard indica “sin conexión” y el bot puede avisar.</td></tr>
+        <tr><td><strong>BME280 no responde</strong></td><td>El firmware reintenta la inicialización cada 5 s sin detenerse.</td></tr>
+        <tr><td><strong>Telegram no disponible</strong></td><td>El error se registra en consola; el dashboard continúa funcionando.</td></tr>
+      </tbody></table></div>
+    </section>
+
+    <section class="container" id="pruebas">
+      <div class="section-heading"><h2>Pruebas y resultados</h2><p>Las pruebas simuladas del servidor se verificaron; las pruebas físicas de integración quedan identificadas para su validación.</p></div>
+      <div class="grid two">
+        <article class="card"><h3>Servidor con datos simulados</h3><ul class="checks">
+          <li>Lectura normal aceptada sin generar aviso. <span class="status done">Verificada</span></li>
+          <li>Lectura con anomalía aceptada y transición registrada. <span class="status done">Verificada</span></li>
+          <li>Consulta de <code>/api/estado</code> con datos e historial. <span class="status done">Verificada</span></li>
+          <li>Dashboard servido con respuesta HTTP 200. <span class="status done">Verificada</span></li>
+          <li>Lectura normal posterior genera aviso de normalización. <span class="status done">Verificada</span></li>
+        </ul><p style="margin-top:12px">Durante estas pruebas Telegram aún no estaba configurado; los mensajes se imprimieron en consola.</p></article>
+        <article class="card"><h3>Integración con el montaje</h3><ul class="checks">
+          <li>Verificar lecturas CSV cada 2 s con el BME280. <span class="status pending">Por verificar</span></li>
+          <li>Calentar el sensor y comprobar LED, buzzer, dashboard y Telegram. <span class="status pending">Por verificar</span></li>
+          <li>Enfriar el sensor y verificar normalización. <span class="status pending">Por verificar</span></li>
+          <li>Apagar el servidor y comprobar que la alerta local continúa. <span class="status pending">Por verificar</span></li>
+          <li>Desconectar ESP32 y comprobar aviso tras 15 s; probar <code>/estado</code>. <span class="status pending">Por verificar</span></li>
+        </ul></article>
+      </div>
+    </section>
+
+    <section class="container" id="conclusiones">
+      <div class="section-heading"><h2>Conclusiones y trabajo futuro</h2></div>
+      <div class="grid two">
+        <article class="card"><h3>Conclusiones</h3><ul class="checks">
+          <li>Se diseñó una solución que integra sensado, comunicación, procesamiento, visualización, actuación y notificación.</li>
+          <li>La decisión de anomalía se toma en el borde, permitiendo alertas locales aunque falle la red.</li>
+          <li>Los temporizadores no bloqueantes, la histéresis y la reconexión ayudan a evitar bloqueos y falsas alarmas repetidas.</li>
+          <li>Las pruebas simuladas confirmaron el registro de lecturas, transiciones de estado y carga del dashboard.</li>
+        </ul></article>
+        <article class="card"><h3>Limitaciones y mejoras</h3><ul class="checks">
+          <li>El historial está en memoria y se pierde al reiniciar; agregar una base de datos.</li>
+          <li>El dashboard no tiene autenticación; usar en una red local de confianza y considerar HTTPS.</li>
+          <li>La altitud depende de la presión de referencia; calibrar con datos locales.</li>
+          <li>Agregar riego automático, por ejemplo, con sensor de humedad de suelo y bomba o relé.</li>
+          <li>Permitir configurar umbrales desde el dashboard.</li>
+        </ul></article>
+      </div>
+    </section>
+
+    <section class="container" id="referencias">
+      <div class="section-heading"><h2>Referencias</h2></div>
+      <div class="card">
+        <ol style="margin:0;padding-left:21px;color:var(--muted)">
+          <li>Adafruit Industries. (s. f.). <em>Adafruit BME280 library</em>. <a href="https://github.com/adafruit/Adafruit_BME280_Library" target="_blank" rel="noopener noreferrer">GitHub</a>.</li>
+          <li>Bosch Sensortec. (2018). <em>BME280: Digital humidity, pressure and temperature sensor</em> (Revisión 1.6). <a href="https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf" target="_blank" rel="noopener noreferrer">Hoja de datos</a>.</li>
+          <li>Espressif Systems. (s. f.). <em>ESP32 series datasheet</em>. <a href="https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf" target="_blank" rel="noopener noreferrer">Hoja de datos</a>.</li>
+          <li>Ramírez, S. (s. f.). <em>FastAPI</em>. <a href="https://fastapi.tiangolo.com" target="_blank" rel="noopener noreferrer">fastapi.tiangolo.com</a>.</li>
+          <li>UIT-T. (2012). <em>Overview of the Internet of things</em> (Recomendación Y.2060). <a href="https://handle.itu.int/11.1002/1000/11559" target="_blank" rel="noopener noreferrer">Recomendación UIT-T</a>.</li>
+          <li>Telegram. (s. f.). <em>Bots FAQ</em> y <em>Telegram Bot API</em>. <a href="https://core.telegram.org/bots/faq" target="_blank" rel="noopener noreferrer">FAQ</a> · <a href="https://core.telegram.org/bots/api" target="_blank" rel="noopener noreferrer">Bot API</a>.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer"><div class="container footer-grid"><span>Estación Meteorológica IoT · IOT - Robótica</span><span>Universidad Privada del Valle · La Paz · 2026</span></div></footer>
+</body>
+</html>
